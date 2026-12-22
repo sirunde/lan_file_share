@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>LAN Share</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1220;
+      --panel: #121d2e;
+      --panel-2: #18263a;
+      --line: #26364c;
+      --text: #edf3fb;
+      --muted: #9aabc0;
+      --accent: #67a8ff;
+      --green: #43d39e;
+      --danger: #ff7d88;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: radial-gradient(ellipse at top, #172943 0, var(--bg) 55%);
+      color: var(--text); font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+    }
+    .wrap { width: min(960px, calc(100% - 32px)); margin: 0 auto; padding: 38px 0 60px; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:26px; }
+    .brand { display:flex; align-items:center; gap:13px; }
+    .logo { width:44px; height:44px; border-radius:13px; display:grid; place-items:center; background:#1e3b60; color:#9bc8ff; font-size:22px; }
+    h1 { font-size:23px; margin:0; letter-spacing:-.5px; }
+    .sub { color:var(--muted); font-size:13px; margin-top:2px; }
+    button, .download {
+      border:1px solid var(--line); border-radius:10px; background:var(--panel-2); color:var(--text);
+      padding:9px 13px; font:inherit; cursor:pointer; text-decoration:none;
+    }
+    button:hover, .download:hover { border-color:var(--accent); }
+    button:disabled { opacity:.55; cursor:wait; }
+    .statusbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:18px; color:var(--muted); font-size:13px; }
+    .dot { width:8px; height:8px; border-radius:50%; display:inline-block; background:var(--green); margin-right:6px; }
+    .pill { border:1px solid var(--line); border-radius:99px; padding:4px 10px; }
+    .share-form { display:grid; gap:12px; padding:16px 18px; }
+    .share-form label { display:grid; gap:4px; min-width:0; color:var(--muted); }
+    .device-name-field { justify-self:start; }
+    .share-form input, .share-form textarea, #receivedText { max-width:100%; padding:7px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:7px; font:inherit; }
+    .share-options { display:grid; grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr); gap:12px; align-items:stretch; }
+    .share-option { display:flex; flex-direction:column; gap:10px; min-width:0; margin:0; padding:12px; border:1px solid var(--line); border-radius:10px; }
+    .share-option legend { padding:0 4px; font-weight:650; }
+    .share-option button { align-self:flex-start; margin-top:auto; }
+    .share-or { align-self:center; text-align:center; color:var(--muted); }
+    textarea { resize:vertical; }
+    .received { padding:16px 18px; }
+    #receivedText { display:block; width:100%; margin:8px 0; }
+    .share-note { margin:0; color:var(--muted); font-size:13px; }
+    .section-title { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:24px 0 12px; }
+    h2 { font-size:16px; margin:0; }
+    .device { background:rgba(18,29,46,.92); border:1px solid var(--line); border-radius:16px; overflow:hidden; margin-bottom:14px; }
+    .device-head { display:flex; align-items:center; gap:12px; padding:16px 18px; }
+    .device-icon { width:40px; height:40px; display:grid; place-items:center; background:#20334c; border-radius:11px; font-size:20px; }
+    .device-info { min-width:0; flex:1; }
+    .device-name { font-weight:650; }
+    .files { border-top:1px solid var(--line); }
+    .file { display:flex; align-items:center; gap:12px; padding:12px 18px; border-bottom:1px solid rgba(38,54,76,.65); }
+    .file:last-child { border-bottom:0; }
+    .file-icon { width:34px; height:34px; display:grid; place-items:center; border-radius:9px; background:#1b2a40; color:#b9d8ff; }
+    .file-info { min-width:0; flex:1; }
+    .file-name { overflow-wrap:anywhere; font-weight:550; }
+    .file-date { color:var(--muted); font-size:12px; }
+    .download { color:#b9d8ff; font-size:13px; padding:7px 11px; white-space:nowrap; }
+    .empty, .error { text-align:center; border:1px dashed var(--line); border-radius:16px; padding:36px 18px; color:var(--muted); background:rgba(18,29,46,.55); }
+    .error { color:#ffc0c5; border-color:#75434a; }
+    footer { margin-top:28px; color:var(--muted); font-size:12px; text-align:center; }
+    code { color:#c3dcff; }
+    @media (max-width:560px) {
+      .wrap { padding-top:24px; }
+      header { align-items:flex-start; }
+      .share-options { grid-template-columns:minmax(0, 1fr); }
+      .file { padding:11px 12px; gap:9px; }
+      .download { padding:7px 9px; }
+      .device-head { padding:13px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">⇄</div>
+        <div>
+          <h1>LAN Share</h1>
+          <div class="sub">Share files and copy text on your local network</div>
+        </div>
+      </div>
+      <button id="refreshBtn" type="button">↻ Refresh</button>
+    </header>
+
+    <div class="statusbar">
+      <span><span class="dot"></span><span id="connectionText">Connecting to directory…</span></span>
+      <span class="pill" id="deviceCount">0 devices</span>
+      <span class="pill" id="fileCount">0 items</span>
+    </div>
+
+    <form id="shareForm" class="device share-form">
+      <label class="device-name-field">Device name<input name="deviceName" maxlength="128" required></label>
+      <p class="share-note">Choose either option below. You only need to fill in the one you use.</p>
+      <div class="share-options">
+        <fieldset class="share-option">
+          <legend>Share a file</legend>
+          <label>Choose a file (up to 100 MiB)<input name="file" type="file"></label>
+          <button type="submit" value="file">Upload file</button>
+        </fieldset>
+        <span class="share-or">or</span>
+        <fieldset class="share-option">
+          <legend>Share text</legend>
+          <label>Paste text (up to 16 KiB)<textarea name="text" rows="4" maxlength="16384"></textarea></label>
+          <button type="submit" value="text">Share text</button>
+        </fieldset>
+      </div>
+      <p class="share-note">Keep this tab open and your device awake while others receive your file or text.</p>
+      <p id="shareStatus" class="share-note" role="status"></p>
+    </form>
+
+    <div class="section-title">
+      <h2>Available devices</h2>
+      <span class="sub" id="updatedAt"></span>
+    </div>
+
+    <section id="deviceList" aria-live="polite">
+      <div class="empty">Loading shared devices…</div>
+    </section>
+    <p id="downloadStatus" class="sub" role="status"></p>
+    <section id="receivedPanel" class="device received" hidden>
+      <label for="receivedText">Received text</label>
+      <textarea id="receivedText" rows="6" readonly></textarea>
+      <button id="copyBtn" type="button">Copy text</button>
+      <span id="copyStatus" class="sub" role="status"></span>
+    </section>
+
+    <footer>
+      Files and text are sent directly from the hosting computer to your device.
+      The directory server does not store or relay their contents.
+    </footer>
+  </main>
+
+  <script>
+    const API_URL = "/api/devices/";
+    const REFRESH_INTERVAL_MS = 15000;
+
+    const listEl = document.getElementById("deviceList");
+    const connectionEl = document.getElementById("connectionText");
+    const deviceCountEl = document.getElementById("deviceCount");
+    const fileCountEl = document.getElementById("fileCount");
+    const updatedEl = document.getElementById("updatedAt");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const shareForm = document.getElementById("shareForm");
+    const shareStatus = document.getElementById("shareStatus");
+    const downloadStatus = document.getElementById("downloadStatus");
+    const shareButtons = shareForm.querySelectorAll("button[type=submit]");
+    const receivedPanel = document.getElementById("receivedPanel");
+    const receivedText = document.getElementById("receivedText");
+    const copyBtn = document.getElementById("copyBtn");
+    const copyStatus = document.getElementById("copyStatus");
+    const maxFileSize = 100 * 1024 * 1024;
+    const maxTextSize = 16 * 1024;
+    const chunkSize = 16 * 1024;
+    const hostedFiles = new Map();
+    let hostKey;
+    let hostPolling = false;
+    let activeUploads = 0;
+    let downloading = false;
+    let refreshVersion = 0;
+
+    function element(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function randomKey() {
+      return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+    }
+
+    function createPeer() {
+      if (typeof RTCPeerConnection !== "function") throw new Error("This browser does not support WebRTC.");
+      return new RTCPeerConnection({ iceServers: [] });
+    }
+
+    function delay(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    async function signal(path, key, sdp) {
+      const response = await fetch(`/api/rtc/${path}`, {
+        method: sdp === undefined ? "GET" : "POST",
+        headers: { "X-LAN-RTC": key },
+        body: sdp,
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!response.ok) throw new Error((await response.text()) || `HTTP ${response.status}`);
+      return response;
+    }
+
+    async function localSdp(peer, description) {
+      await peer.setLocalDescription(description);
+      const deadline = Date.now() + 6000;
+      while (peer.iceGatheringState !== "complete") {
+        if (Date.now() >= deadline) throw new Error("Could not gather LAN connection details.");
+        await delay(50);
+      }
+      return peer.localDescription.sdp;
+    }
+
+    async function sendFile(channel, file) {
+      channel.send(String(file.size));
+      for (let offset = 0; offset < file.size; offset += chunkSize) {
+        const deadline = Date.now() + 15000;
+        while (channel.bufferedAmount > 256 * 1024) {
+          if (channel.readyState !== "open" || Date.now() >= deadline) throw new Error("Transfer stalled.");
+          await delay(30);
+        }
+        channel.send(await file.slice(offset, offset + chunkSize).arrayBuffer());
+      }
+      channel.send("done");
+    }
+
+    async function serveDownload(offer, file) {
+      const peer = createPeer();
+      activeUploads++;
+      let timer;
+      let closed = false;
+      const close = () => {
+        if (closed) return;
+        closed = true;
+        clearTimeout(timer);
+        peer.close();
+        activeUploads--;
+      };
+      const fail = error => {
+        shareStatus.textContent = `Could not send ${file.name}. (${error.message})`;
+        close();
+      };
+      timer = setTimeout(() => fail(new Error("Peer did not connect.")), 30000);
+      peer.ondatachannel = ({ channel }) => {
+        let started = false;
+        channel.onclose = close;
+        channel.onerror = () => fail(new Error("Direct connection failed."));
+        channel.onmessage = event => {
+          if (event.data === "received") close();
+        };
+        channel.onopen = async () => {
+          if (started || closed) return;
+          started = true;
+          clearTimeout(timer);
+          try {
+            await sendFile(channel, file);
+            if (!closed) timer = setTimeout(() => fail(new Error("No download confirmation.")), 20000);
+          } catch (error) {
+            fail(error);
+          }
+        };
+        if (channel.readyState === "open") channel.onopen();
+      };
+      try {
+        await peer.setRemoteDescription({ type: "offer", sdp: offer.sdp });
+        await signal(`answer/${offer.session}`, hostKey, await localSdp(peer, await peer.createAnswer()));
+      } catch (error) {
+        fail(error);
+      }
+    }
+
+    async function pollDownloads() {
+      if (hostPolling || !hostedFiles.size || activeUploads >= 2) return;
+      hostPolling = true;
+      try {
+        const response = await signal("next", hostKey);
+        if (response.status === 204) return;
+        const offer = await response.json();
+        const file = hostedFiles.get(offer.fileId);
+        if (!file) throw new Error("The requested file is no longer in this tab. Share it again.");
+        await serveDownload(offer, file);
+      } catch (error) {
+        shareStatus.textContent = `Could not handle a download. (${error.message})`;
+      } finally {
+        hostPolling = false;
+      }
+    }
+
+    function showText(chunks) {
+      const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+      receivedText.value = chunks.map(chunk => decoder.decode(chunk, { stream: true })).join("") + decoder.decode();
+      copyStatus.textContent = "";
+      receivedPanel.hidden = false;
+      copyBtn.focus();
+    }
+
+    copyBtn.addEventListener("click", async () => {
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(receivedText.value);
+          copyStatus.textContent = "Copied.";
+          return;
+        } catch (error) {
+          // Clipboard access can be denied; try copying the selected text instead.
+        }
+      }
+      receivedText.focus();
+      receivedText.select();
+      let copied = false;
+      try {
+        copied = document.execCommand("copy");
+      } catch (error) {
+        copyStatus.textContent = "Copy blocked. Use your browser's Copy command on the selected text.";
+        return;
+      }
+      copyStatus.textContent = copied ? "Copied." : "Use your browser's Copy command on the selected text.";
+    });
+
+    async function downloadFile(file) {
+      if (downloading) return;
+      const isText = file.kind === "text";
+      const maxSize = isText ? maxTextSize : maxFileSize;
+      downloading = true;
+      downloadStatus.textContent = `Connecting to the host for ${file.name}…`;
+      let peer, timer;
+      let finished = false;
+      const finish = message => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        if (peer) peer.close();
+        downloading = false;
+        downloadStatus.textContent = message;
+      };
+      const fail = error => finish(`Could not receive ${file.name}. (${error.message})`);
+      const watch = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fail(new Error("Transfer timed out. Keep the host tab awake on the same LAN.")), 30000);
+      };
+      try {
+        peer = createPeer();
+        const channel = peer.createDataChannel("file");
+        channel.binaryType = "arraybuffer";
+        channel.onerror = () => fail(new Error("Direct connection failed."));
+        channel.onclose = () => fail(new Error("The host closed the connection."));
+        let size, bytes = 0;
+        const chunks = [];
+        channel.onmessage = ({ data }) => {
+          if (finished) return;
+          watch();
+          try {
+            if (size === undefined && typeof data === "string" && /^\d+$/.test(data) && Number(data) <= maxSize && (!isText || Number(data) > 0)) {
+              size = Number(data);
+            } else if (data instanceof ArrayBuffer && size !== undefined && data.byteLength > 0 && bytes + data.byteLength <= size) {
+              chunks.push(data);
+              bytes += data.byteLength;
+              downloadStatus.textContent = `Receiving ${file.name}: ${bytes}/${size} bytes`;
+            } else if (data === "done" && size !== undefined && bytes === size) {
+              if (isText) {
+                showText(chunks);
+              } else {
+                const url = URL.createObjectURL(new Blob(chunks));
+                const link = element("a");
+                link.href = url;
+                link.download = file.name;
+                document.body.append(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 60000);
+              }
+              channel.send("received");
+              channel.onclose = null;
+              clearTimeout(timer);
+              setTimeout(() => finish(`Received ${file.name}.`), 1000);
+            } else {
+              fail(new Error("The peer sent unexpected or incomplete file data."));
+            }
+          } catch (error) {
+            fail(error);
+          }
+        };
+        const key = randomKey();
+        const offer = await localSdp(peer, await peer.createOffer());
+        const session = await (await signal(`offer/${file.id}`, key, offer)).text();
+        const deadline = Date.now() + 20000;
+        while (!finished && Date.now() < deadline) {
+          const answer = await signal(`answer/${session}`, key);
+          if (answer.status === 200) {
+            await peer.setRemoteDescription({ type: "answer", sdp: await answer.text() });
+            if (!finished) watch();
+            return;
+          }
+          await delay(750);
+        }
+        if (!finished) fail(new Error("The host did not answer. Open the sharing tab on the sending device and share the item again."));
+      } catch (error) {
+        fail(error);
+      }
+    }
+
+    function renderDevices(devices, totalFiles) {
+      listEl.replaceChildren();
+      deviceCountEl.textContent = `${devices.length} ${devices.length === 1 ? "device" : "devices"}`;
+      fileCountEl.textContent = `${totalFiles} ${totalFiles === 1 ? "item" : "items"}`;
+
+      if (!devices.length) {
+        listEl.append(element("div", "empty", "No files or text have been shared yet."));
+        return;
+      }
+
+      for (const device of devices) {
+        const card = element("article", "device");
+        const head = element("div", "device-head");
+        head.append(element("div", "device-icon", "▣"));
+
+        const info = element("div", "device-info");
+        info.append(element("div", "device-name", device.name));
+        head.append(info);
+        card.append(head);
+
+        const fileList = element("div", "files");
+        for (const file of device.files) {
+          const row = element("div", "file");
+          row.append(element("div", "file-icon", "▤"));
+          const fileInfo = element("div", "file-info");
+          fileInfo.append(element("div", "file-name", file.name));
+          const date = element("time", "file-date", new Date(file.date).toLocaleString());
+          date.dateTime = file.date;
+          fileInfo.append(date);
+          row.append(fileInfo);
+
+          if (file.transport === "webrtc") {
+            const button = element("button", "download", file.kind === "text" ? "View text" : "↓ Download");
+            button.type = "button";
+            button.addEventListener("click", () => downloadFile(file));
+            row.append(button);
+          } else {
+            const link = element("a", "download", "↓ Download");
+            link.href = `/api/download/${encodeURIComponent(file.id)}`;
+            row.append(link);
+          }
+          fileList.append(row);
+        }
+        card.append(fileList);
+        listEl.append(card);
+      }
+    }
+
+    async function refresh() {
+      const version = ++refreshVersion;
+      refreshBtn.disabled = true;
+      connectionEl.textContent = "Connecting to directory…";
+      try {
+        const response = await fetch(API_URL, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (version !== refreshVersion) return;
+        if (!Array.isArray(data.devices) || !Number.isSafeInteger(data.totalFiles)) {
+          throw new Error("Unexpected API response");
+        }
+        renderDevices(data.devices, data.totalFiles);
+        connectionEl.textContent = "Connected to directory";
+        updatedEl.textContent = `Updated ${new Date().toLocaleTimeString()}`;
+      } catch (error) {
+        if (version !== refreshVersion) return;
+        connectionEl.textContent = "Directory unavailable";
+        listEl.replaceChildren(element("div", "error",
+          `Could not load ${API_URL}. (${error.message})`));
+        deviceCountEl.textContent = "— devices";
+        fileCountEl.textContent = "— items";
+      } finally {
+        if (version === refreshVersion) refreshBtn.disabled = false;
+      }
+    }
+
+    shareForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      const fields = shareForm.elements;
+      const isText = event.submitter?.value === "text";
+      const text = fields.namedItem("text").value;
+      if (isText && !text.trim()) {
+        shareStatus.textContent = "Enter text to share.";
+        return;
+      }
+      const file = isText ? new File([text], "Shared text", { type: "text/plain" }) : fields.namedItem("file").files[0];
+      if (!file) {
+        shareStatus.textContent = "Select a file to register.";
+        return;
+      }
+      if (file.size > (isText ? maxTextSize : maxFileSize)) {
+        shareStatus.textContent = isText ? "Enter text no larger than 16 KiB in UTF-8." : "Choose a file no larger than 100 MiB.";
+        return;
+      }
+      for (const button of shareButtons) button.disabled = true;
+      const label = isText ? "Text" : "File";
+      shareStatus.textContent = `Registering ${label.toLowerCase()}…`;
+      try {
+        if (typeof RTCPeerConnection !== "function") throw new Error("This browser does not support WebRTC.");
+        hostKey ??= randomKey();
+        const body = new URLSearchParams({
+          deviceName: fields.namedItem("deviceName").value.trim(),
+          filename: file.name,
+          hostKey
+        });
+        if (isText) body.set("kind", "text");
+        const response = await fetch(API_URL, {
+          method: "POST",
+          headers: { "X-LAN-Share": "register" },
+          body
+        });
+        if (!response.ok) throw new Error((await response.text()) || `HTTP ${response.status}`);
+        const { id } = await response.json();
+        hostedFiles.set(id, file);
+        shareStatus.textContent = `${label} shared. Keep this tab open and the device awake.`;
+        pollDownloads();
+        await refresh();
+      } catch (error) {
+        shareStatus.textContent = `Could not register the ${label.toLowerCase()}. (${error.message})`;
+      } finally {
+        for (const button of shareButtons) button.disabled = false;
+      }
+    });
+
+    refreshBtn.addEventListener("click", refresh);
+    refresh();
+    setInterval(refresh, REFRESH_INTERVAL_MS);
+    setInterval(pollDownloads, 1000);
+  </script>
+</body>
+</html>
