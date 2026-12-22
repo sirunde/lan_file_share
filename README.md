@@ -3,9 +3,23 @@
 
 ### Build and connect
 
+#### ESP32
+
 The firmware requires a C++20-capable ESP-IDF toolchain. The component's CMake configuration enables C++20 automatically when you build with `idf.py build`.
 
 On the ESP32, the LAN Share HTTP server listens on TCP port **10001**. From a device on the same LAN, open [http://192.168.1.50:10001/](http://192.168.1.50:10001/). If you change the ESP32's IP address, use the new address with the same port.
+
+#### Linux or windows
+
+From the project root, build and run the standalone server with a C++20-capable GCC:
+
+```bash
+cd main
+g++ -std=c++20 -pthread pp.cpp -o lan-share
+./lan-share
+```
+
+Run the server from `main` so it can find `share.html`. Open [http://localhost:10001/](http://localhost:10001/) on the Linux host, or use the Linux host's LAN IP address with port **10001** from another device.
 
 ### Sharing files or text on the LAN
 
